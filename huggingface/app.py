@@ -5,8 +5,8 @@ import numpy as np
 from PIL import Image, ImageOps
 from spandrel import ModelLoader
 from pathlib import Path
-import math, tempfile, urllib.request, os
-from threading import Lock
+import math, tempfile, urllib.request, os, time, shutil
+
 
 # Official Real-ESRGAN checkpoints, loaded once at startup as ZeroGPU recommends.
 WEIGHTS = Path("weights")
@@ -85,6 +85,10 @@ def enhance(path, mode, scale, quality, progress=gr.Progress()):
     alpha=source.getchannel("A")
     if alpha.getextrema()[0]<255:
         out.putalpha(alpha.resize(target,Image.Resampling.LANCZOS))
+    # Remove older original exports; Gradio separately cleans its managed cache.
+    for old in Path("/tmp").glob("hires-*"):
+        if old.is_dir() and not old.is_symlink() and time.time()-old.stat().st_mtime>3600:
+            shutil.rmtree(old,ignore_errors=True)
     folder=Path(tempfile.mkdtemp(prefix="hires-",dir="/tmp"))
     full=folder/f"hires-{target[0]}x{target[1]}.png"
     preview=folder/"preview.png"
